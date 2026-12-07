@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voyager Studio — 3D Travel Route & Media Animator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Left Studio Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <header class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18" />
+            </svg>
+          </div>
+          <div>
+            <h1>Voyager Studio</h1>
+            <p>3D Route &amp; Sky Memory Animator</p>
+          </div>
+        </div>
+        <button id="btn-collapse-sidebar" class="icon-btn" title="Collapse Panel (C)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+      </header>
+
+      <!-- Sample Trips & Quick Actions -->
+      <section class="preset-bar">
+        <label for="preset-select">Templates</label>
+        <div class="preset-controls">
+          <select id="preset-select">
+            <option value="">Load sample itinerary...</option>
+            <option value="euro-med">Paris → Zurich → Milan → Rome → Santorini (Road + Ship)</option>
+            <option value="asia-pacific">Mumbai → Goa → Maldives → Singapore → Tokyo (Road + Ship + Flight)</option>
+            <option value="americas">New York → Boston → Miami → Nassau → San Francisco (Road + Ship + Flight)</option>
+          </select>
+          <button id="btn-clear-trip" class="ghost-btn danger" title="Clear all stops">Clear</button>
+        </div>
+      </section>
+
+      <!-- Add Location Search -->
+      <section class="add-location-box">
+        <div class="search-input-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+          <input
+            id="location-search"
+            type="text"
+            placeholder="Add city, landmark, or address..."
+            autocomplete="off"
+          />
+          <button id="btn-add-search" class="primary-chip" title="Add top match">Add</button>
+        </div>
+        <div id="search-results" class="search-results hidden"></div>
+        <div class="search-hints">
+          <span>Tip: Press <kbd>Enter</kbd> to add, or <strong>Click on map</strong></span>
+          <button id="btn-toggle-map-pick" class="chip-toggle" title="Click anywhere on the map to add a stop">
+            + Map Pin
+          </button>
+        </div>
+      </section>
+
+      <!-- Itinerary Stops List -->
+      <div class="stops-header">
+        <h2>Itinerary <span id="stops-count" class="count-pill">0</span></h2>
+        <div class="bulk-hint">Drag media onto any stop</div>
+      </div>
+
+      <section id="stops-list" class="stops-list" aria-label="Travel stops"></section>
+
+      <!-- Sidebar Footer: Map Style & Settings -->
+      <footer class="sidebar-footer">
+        <div class="setting-row">
+          <label for="map-style-select">Map View</label>
+          <select id="map-style-select">
+            <option value="satellite" selected>Satellite Sky View</option>
+            <option value="dark">Dark Expedition</option>
+            <option value="voyager">Scenic Atlas</option>
+            <option value="flat">Flat Map (2D)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="photo-duration">Photo Hold</label>
+          <div class="range-wrap">
+            <input id="photo-duration" type="range" min="2" max="10" step="1" value="4" />
+            <span id="photo-duration-val">4s</span>
+          </div>
+        </div>
+      </footer>
+    </aside>
+
+    <!-- Main 3D Map & Cinematic Stage -->
+    <main class="stage">
+      <div id="map"></div>
+
+      <!-- Atmospheric Vignette & Sky Dive Effect Layer -->
+      <div id="sky-vignette" class="sky-vignette"></div>
+
+      <!-- Top Floating Controls when Sidebar Collapsed / Cinema Mode -->
+      <div class="top-left-floating">
+        <button id="btn-expand-sidebar" class="glass-btn hidden" title="Open Itinerary Builder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 18l6-6-6-6" />
+          </svg>
+          <span>Itinerary</span>
+        </button>
+
+        <div id="map-pick-banner" class="map-pick-banner hidden">
+          <span>Click anywhere on the globe to drop a stop</span>
+          <button id="btn-cancel-map-pick">Done</button>
+        </div>
+
+        <div id="recording-pill" class="recording-pill hidden">
+          <span class="rec-dot"></span>
+          <span id="recording-label">Recording HD 1080p...</span>
+          <button id="btn-stop-export">Stop &amp; Save</button>
+        </div>
+      </div>
+
+      <!-- Live Telemetry HUD -->
+      <div id="telemetry-hud" class="telemetry-hud hidden">
+        <div class="hud-badge" id="hud-mode-badge">
+          <span id="hud-mode-icon">✈️</span>
+          <span id="hud-mode-label">FLIGHT</span>
+        </div>
+        <div class="hud-route">
+          <div class="hud-leg" id="hud-leg-title">Paris → Rome</div>
+          <div class="hud-sub" id="hud-leg-sub">Cruising at altitude • 1,105 km</div>
+        </div>
+        <div class="hud-progress-track">
+          <div id="hud-progress-fill" class="hud-progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- Sky Arrival Banner -->
+      <div id="arrival-banner" class="arrival-banner hidden">
+        <div class="arrival-kicker">TOUCHDOWN FROM THE SKY</div>
+        <h2 id="arrival-title">Santorini</h2>
+        <p id="arrival-subtitle">Stop 4 of 5</p>
+      </div>
+
+      <!-- Cinematic Media Showcase Overlay -->
+      <section id="media-showcase" class="media-showcase hidden" aria-live="polite">
+        <div class="media-backdrop"></div>
+        <div class="media-card">
+          <header class="media-card-header">
+            <div class="media-location-meta">
+              <span class="pulse-dot"></span>
+              <div>
+                <h3 id="showcase-stop-name">Location Name</h3>
+                <span id="showcase-counter">Memory 1 of 3</span>
+              </div>
+            </div>
+            <div class="media-card-actions">
+              <button id="btn-media-mute" class="icon-btn" title="Toggle Video Sound">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                  <path id="mute-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </svg>
+              </button>
+              <button id="btn-media-skip-stop" class="ghost-btn sm">Skip Stop →</button>
+            </div>
+          </header>
+
+          <div class="media-viewport">
+            <img id="showcase-img" class="showcase-element hidden" alt="Location memory" />
+            <video id="showcase-video" class="showcase-element hidden" playsinline></video>
+            <div id="showcase-empty" class="showcase-empty hidden">
+              <div class="empty-orbit-ring"></div>
+              <p id="showcase-empty-note">Enjoying the aerial view...</p>
+            </div>
+            <div class="media-caption-bar">
+              <span id="showcase-caption"></span>
+            </div>
+          </div>
+
+          <footer class="media-card-footer">
+            <div class="media-progress-bar">
+              <div id="media-progress-fill" class="media-progress-fill"></div>
+            </div>
+            <div id="showcase-filmstrip" class="showcase-filmstrip"></div>
+          </footer>
+        </div>
+      </section>
+
+      <!-- Bottom Playback Transport Bar -->
+      <div class="transport-bar">
+        <div class="transport-left">
+          <button id="btn-restart" class="transport-btn" title="Restart Journey">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+          <button id="btn-prev-stop" class="transport-btn" title="Previous Stop (←)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="19 20 9 12 19 4 19 20" />
+              <line x1="5" y1="19" x2="5" y2="5" />
+            </svg>
+          </button>
+          <button id="btn-play-pause" class="transport-play" title="Play / Pause Journey (Space)">
+            <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
+            <svg id="icon-pause" class="hidden" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" />
+              <rect x="14" y="4" width="4" height="16" />
+            </svg>
+            <span id="play-label">Start Journey</span>
+          </button>
+          <button id="btn-next-stop" class="transport-btn" title="Next Stop (→)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5 4 15 12 5 20 5 4" />
+              <line x1="19" y1="5" x2="19" y2="19" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="transport-center">
+          <div id="timeline-dots" class="timeline-dots"></div>
+          <div id="status-line" class="status-line">Add 2+ locations and press Start Journey</div>
+        </div>
+
+        <div class="transport-right">
+          <div class="speed-pills" role="group" aria-label="Animation speed">
+            <button class="speed-pill" data-speed="0.75">0.75x</button>
+            <button class="speed-pill active" data-speed="1">1x</button>
+            <button class="speed-pill" data-speed="2">2x</button>
+            <button class="speed-pill" data-speed="4">4x</button>
+          </div>
+          <button id="btn-export-video" class="export-video-btn" title="Screen Record & Export Journey in Full HD (1080p 60fps)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="6" width="14" height="12" rx="2" />
+              <polygon points="16 10 22 7 22 17 16 14 16 10" />
+            </svg>
+            <span>Export HD</span>
+          </button>
+          <button id="btn-cinema-mode" class="transport-btn" title="Cinema Mode (C)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Toast Notifications -->
+      <div id="toast-container" class="toast-container"></div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
